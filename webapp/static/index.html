@@ -1956,7 +1956,8 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
         '<div class="ai-out"><div class="prose">' + fmt(j.result || j.error || '') + '</div></div>' +
         '<div class="copy-row"><button class="btn-ghost" style="flex:1;height:42px" id="copyAdapt">Скопировать</button></div></div>');
       $('copyAdapt').addEventListener('click', function () {
-        copyText(j.result || '', $('copyAdapt'));
+        var ready = (j.sections && (j.sections.resume || j.sections.razbor)) || j.result || '';
+        copyText(ready, $('copyAdapt'));
       });
     }).catch(function () { showOut('<div class="card" style="padding:16px">Не получилось. Попробуйте снова.</div>'); });
   });

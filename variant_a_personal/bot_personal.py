@@ -60,6 +60,7 @@ from shared_engine import (
     cis_areas,
     deep_check_employer,
     extract_text_from_pdf_bytes,
+    fetch_hh_vacancy_details,
     generate_cover_letter,
     geo_city,
     geo_label,
@@ -69,6 +70,7 @@ from shared_engine import (
     search_social_networks,
     search_telegram_channels,
     search_trudvsem,
+    split_adapted_sections,
     verify_resume_facts,
 )
 from shared_engine.miniapp import webapp_url
@@ -398,6 +400,45 @@ def format_vacancy_card(v: Vacancy, idx: int, total: int) -> str:
     )
 
 
+def format_adapted_message(
+    adapted: str,
+    header: str = "",
+    fact_check: Optional[Dict[str, Any]] = None,
+    mode: str = "ats",
+) -> str:
+    """Собирает HTML-ответ из ответа адаптации (секции === ... ===).
+
+    Готовое резюме выводится в <pre> — его можно скопировать одним тапом.
+    Если секций нет (например, локальный фолбэк), показываем текст как есть.
+    """
+    parts = split_adapted_sections(adapted)
+    main = parts.get("resume") or parts.get("razbor") or ""
+    blocks: List[str] = []
+
+    if header:
+        blocks.append(header.strip())
+    if fact_check and fact_check.get("badge"):
+        blocks.append(f"🛡 <b>Сверка фактов:</b> {html.escape(str(fact_check['badge']))}")
+
+    if main:
+        label = "🔬 <b>Разбор резюме</b>" if mode == "audit" else "📄 <b>Готовое резюме</b>"
+        blocks.append(f"{label}\n<pre>{html.escape(main)}</pre>")
+    elif parts.get("raw"):
+        blocks.append(html.escape(parts["raw"]))
+
+    if parts.get("changes"):
+        label = "🔧 <b>Как усилить</b>" if mode == "audit" else "✏️ <b>Что изменил</b>"
+        blocks.append(f"{label}\n{html.escape(parts['changes'])}")
+
+    if parts.get("questions"):
+        blocks.append(f"❓ <b>Что уточнить</b>\n{html.escape(parts['questions'])}")
+
+    text = "\n\n".join(blocks)
+    if len(text) > 3900:
+        text = text[:3900] + "\n… (обрезано)"
+    return text
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext) -> None:
     await state.clear()
@@ -557,7 +598,7 @@ async def cb_deck_actions(call: CallbackQuery) -> None:
         )
 
     elif action == "adapt":
-        await call.answer("🎯 ИИ подбирает лучшую A/B-копию и адаптирует резюме...", show_alert=False)
+        await call.answer("🎯 ИИ адаптирует резюме под эту вакансию...", show_alert=False)
         resume_text = prof.get("resume_text")
         if not resume_text or len(resume_text) < 30:
             await call.message.answer(
@@ -566,15 +607,29 @@ async def cb_deck_actions(call: CallbackQuery) -> None:
             )
             return
         vac_info = f"Должность: {v.title}\nКомпания: {v.company}\nТребования: {v.description}"
+        # В поисковой выдаче hh описание урезано (~240 символов) — для адаптации дотягиваем полный текст.
+        if v.id.startswith("hh_"):
+            details = await fetch_hh_vacancy_details(v.id)
+            full_desc = (details.get("description") or "").strip()
+            if full_desc and len(full_desc) > len(v.description):
+                vac_info = f"Должность: {v.title}\nКомпания: {v.company}\nОписание вакансии:\n{full_desc}"
+                if details.get("key_skills"):
+                    vac_info += f"\nКлючевые навыки: {details['key_skills']}"
         variants = db.get_resume_variants(call.from_user.id)
         match = pick_best_resume_variant(variants, vacancy_title=v.title, vacancy_text=vac_info, base_resume=resume_text)
         best_var = match["best"]
         adapted = await adapt_resume_for_vacancy(resume_text, vac_info, mode="ats")
         fact_check = verify_resume_facts(resume_text, adapted, vac_info)
         await call.message.answer(
-            f"🎯 <b>Адаптация вашего резюме под вакансию «{v.title}» ({v.company}):</b>\n"
-            f"🏆 <b>Лучшая A/B-копия:</b> {best_var['label']} — {best_var['title']} ({match['match_score']}%)\n"
-            f"🛡 <b>Сверка фактов:</b> {fact_check['badge']}\n\n{adapted}"
+            format_adapted_message(
+                adapted,
+                header=(
+                    f"🎯 <b>Резюме под вакансию «{html.escape(v.title)}» ({html.escape(v.company)})</b>\n"
+                    f"🏆 <b>Лучшая A/B-копия:</b> {html.escape(str(best_var['label']))} — "
+                    f"{html.escape(str(best_var['title']))} ({match['match_score']}%)"
+                ),
+                fact_check=fact_check,
+            )
         )
 
     elif action == "scam":
@@ -828,7 +883,9 @@ async def process_res_adapt(message: Message, state: FSMContext) -> None:
     prof = db.get_profile(message.from_user.id)
     w = await message.answer("⏳ <b>ИИ сверяет ваше резюме с вакансией и перестраивает акценты...</b>")
     res = await adapt_resume_for_vacancy(prof["resume_text"], message.text or "", mode="ats")
-    await w.edit_text(res)
+    await w.edit_text(
+        format_adapted_message(res, header="🎯 <b>Резюме под присланную вакансию</b>")
+    )
 
 
 @router.callback_query(F.data == "res:audit")
@@ -844,7 +901,9 @@ async def cb_res_audit(call: CallbackQuery) -> None:
         f"Целевая должность: {prof['search_query']}. Найди слабые формулировки без цифр и предложи усиление.",
         mode="audit",
     )
-    await w.edit_text(res)
+    await w.edit_text(
+        format_adapted_message(res, header="🔬 <b>Разбор вашего резюме</b>", mode="audit")
+    )
 
 
 # ── 4. НАПИСАНИЕ СОПРОВОДИТЕЛЬНЫХ ПИСЕМ ──────────────────────────────────────

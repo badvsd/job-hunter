@@ -63,6 +63,7 @@ from shared_engine import (
     search_social_networks,
     search_telegram_channels,
     search_trudvsem,
+    split_adapted_sections,
     verify_resume_facts,
 )
 from variant_a_personal.bot_personal import PersonalDB
@@ -503,7 +504,13 @@ async def api_adapt_resume(req: AdaptResumeReq, request: Request) -> Dict[str, A
     vac = (req.vacancy_text or f"Целевая позиция: {prof.get('search_query', 'Специалист')}").strip()
     result = await adapt_resume_for_vacancy(resume, vac, mode=req.style)
     fact_check = verify_resume_facts(resume, result, vac)
-    return {"ok": True, "result": result, "fact_check": fact_check}
+    return {
+        "ok": True,
+        "result": result,
+        "fact_check": fact_check,
+        # Готовый текст отдельно от служебных секций — чтобы «Скопировать» копировал резюме.
+        "sections": split_adapted_sections(result),
+    }
 
 
 @app.get("/api/resumes")

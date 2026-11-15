@@ -109,14 +109,24 @@ class LLMClient:
             },
         ])
 
-    async def ask(self, system_prompt: str, user_prompt: str, temperature: float = 0.4) -> Optional[str]:
+    async def ask(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.4,
+        total_budget: float = 30.0,
+    ) -> Optional[str]:
         headers_base = {"Content-Type": "application/json"}
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ]
-        async with httpx.AsyncClient(timeout=22.0, follow_redirects=True) as client:
+        started = time.monotonic()
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
             for up in self.upstreams:
+                if time.monotonic() - started > total_budget:
+                    log.warning("llm: исчерпан бюджет %.0f c, отвечать нечем", total_budget)
+                    break
                 headers = dict(headers_base)
                 if up.get("key"):
                     headers["Authorization"] = f"Bearer {up['key']}"
@@ -136,13 +146,26 @@ class LLMClient:
                             .get("content", "")
                         )
                         if content and len(content.strip()) > 15:
+                            LAST_LLM_INFO.update({
+                                "upstream": up["name"],
+                                "model": up["model"],
+                                "seconds": round(time.monotonic() - started, 1),
+                            })
+                            log.info("llm: ответил %s за %.1f c", up["name"], LAST_LLM_INFO["seconds"])
                             return content.strip()
-                except Exception:
+                        log.warning("llm: %s вернул пустой ответ", up["name"])
+                    else:
+                        log.warning("llm: %s -> HTTP %s", up["name"], resp.status_code)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("llm: %s недоступен (%r)", up["name"], exc)
                     continue
+        LAST_LLM_INFO.update({"upstream": None, "model": None, "seconds": round(time.monotonic() - started, 1)})
         return None
 
 
 llm = LLMClient()
+# Сведения о последнем успешном ответе ИИ (для диагностики: какой канал сработал и за сколько).
+LAST_LLM_INFO: Dict[str, Any] = {"upstream": None, "model": None, "seconds": 0.0}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -647,6 +670,60 @@ async def search_hh(
     LAST_SEARCH_STATS["hh_api"] = {"count": len(out), "status": "ok"}
     log.info("hh api: query=%r city=%r -> %d", query, city, len(out))
     return out[:limit]
+
+
+async def fetch_hh_vacancy_details(vacancy_id: str, timeout: float = 6.0) -> Dict[str, str]:
+    """Полный текст вакансии hh.ru по её id — для качественной адаптации резюме.
+
+    В поисковой выдаче hh отдаёт только короткий сниппет (~240 символов на блок),
+    поэтому для адаптации дотягиваем полное описание. Функция необязательная:
+    при любой ошибке или блокировке возвращает пустой словарь, и бот работает
+    на том описании, что уже есть в карточке.
+    """
+    vid = re.sub(r"\D", "", str(vacancy_id or ""))
+    if not vid:
+        return {}
+    # HH недавно ответил блокировкой — не тратим время пользователя на заведомый отказ.
+    if time.time() < _HH_API_BLOCKED_UNTIL:
+        return {}
+    headers = {"User-Agent": "JobShieldBot/2.0 (contact@jobshield.local)"}
+    try:
+        async with httpx.AsyncClient(timeout=timeout, headers=headers) as client:
+            r = await client.get(f"https://api.hh.ru/vacancies/{vid}")
+            if r.status_code == 200:
+                data = r.json()
+                skills = ", ".join(
+                    s.get("name", "") for s in (data.get("key_skills") or []) if s.get("name")
+                )
+                desc = _clean_html(data.get("description") or "")
+                if desc:
+                    return {"description": desc, "key_skills": skills}
+            else:
+                log.info("hh details: HTTP %s на вакансию %s", r.status_code, vid)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("hh details: api недоступен (%r)", exc)
+
+    # Фолбэк: страница вакансии, разметка JobPosting (schema.org).
+    try:
+        async with httpx.AsyncClient(timeout=timeout, headers=_HH_HTML_HEADERS, follow_redirects=True) as client:
+            r = await client.get(f"https://hh.ru/vacancy/{vid}")
+            if r.status_code == 200:
+                m = re.search(
+                    r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', r.text, re.S
+                )
+                if m:
+                    data = json.loads(m.group(1))
+                    if isinstance(data, list):
+                        data = next(
+                            (x for x in data if isinstance(x, dict) and x.get("@type") == "JobPosting"),
+                            {},
+                        )
+                    desc = _clean_html(data.get("description") or "")
+                    if desc:
+                        return {"description": desc, "key_skills": ""}
+    except Exception as exc:  # noqa: BLE001
+        log.warning("hh details: html недоступен (%r)", exc)
+    return {}
 
 
 async def search_trudvsem(query: str, limit: int = 100) -> List[Vacancy]:
@@ -1370,44 +1447,134 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
 
 async def adapt_resume_for_vacancy(base_resume: str, vacancy_info: str, mode: str = "ats") -> str:
     """
-    Адаптирует резюме под конкретную вакансию (как ИИ-коуч в Сизифе).
+    Адаптирует резюме под конкретную вакансию и возвращает ГОТОВЫЙ текст резюме,
+    а не список советов.
+
     mode:
       - 'ats': переупаковка под ключевые слова вакансии и ATS-фильтры
-      - 'numbers': акцент на измеримые результаты и цифры
-      - 'audit': поиск слабых мест в резюме и вопросы для усиления
-    """
-    sys_prompt = (
-        "Ты — топовый карьерный консультант, техлид и эксперт по алгоритмам HH.ru / LinkedIn (ATS). "
-        "ГЛАВНОЕ ПРАВИЛО (как в Sisyphus Coach): НИКОГДА не выдумывай несуществующие места работы и фейковые цифры. "
-        "Используй только факты из резюме кандидата, но переформулируй их так, чтобы они идеально "
-        "били в требования целевой вакансии.\n"
-        "Выдай результат в чёткой структуре:\n"
-        "1. 🎯 **Рекомендуемый заголовок (желаемая должность)** под эту вакансию.\n"
-        "2. 💡 **Блок «О себе / Summary»** (3-4 мощных предложения с ключевыми словами вакансии).\n"
-        "3. 🛠 **Ключевые навыки (Теги для ATS)** — которые стоит поднять наверх.\n"
-        "4. 📈 **Усиленные формулировки опыта работы** (Было → Стало).\n"
-        "5. ❓ **Что уточнить/добавить** (1-2 вопроса кандидату, где не хватает конкретики)."
-    )
-    user_prompt = (
-        f"РЕЗЮМЕ КАНДИДАТА:\n{base_resume}\n\n"
-        f"ЦЕЛЕВАЯ ВАКАНСИЯ / НАПРАВЛЕНИЕ:\n{vacancy_info}\n\n"
-        f"РЕЖИМ ОПТИМИЗАЦИИ: {mode}"
-    )
-    res = await llm.ask(sys_prompt, user_prompt, temperature=0.35)
-    if res:
-        return res
+      - 'numbers': акцент на измеримые результаты (без выдуманных цифр)
+      - 'audit': разбор слабых мест резюме без переписывания
 
-    # Фолбэк, если все внешние LLM недоступны
-    words = re.findall(r"[А-Яа-яA-Za-z0-9\+\#\-]{4,}", vacancy_info)
-    keywords = list(dict.fromkeys(words))[:12]
-    return (
-        "🎯 **Адаптация резюме под вакансию (Локальный ATS-модуль)**\n\n"
-        f"**Ключевые маркеры из вакансии для вставки в блок навыков:**\n`{', '.join(keywords)}`\n\n"
-        "**Что сделать перед откликом:**\n"
-        "1. Поставьте название должности в резюме точь-в-точь как в заголовке вакансии.\n"
-        "2. В первых 3 строках последнего места работы перечислите релевантные задачи из описания вакансии.\n"
-        "3. Замените размытые слова («занимался», «участвовал») на глаголы результата («внедрил», «сократил», «выполнил»)."
+    Формат ответа размечен секциями === ... === — их разбирает split_adapted_sections().
+    """
+    base = (base_resume or "").strip()
+    vac = (vacancy_info or "").strip()
+
+    common_rules = (
+        "ЖЁСТКИЕ ПРАВИЛА:\n"
+        "- Используй ТОЛЬКО факты из резюме кандидата: компании, должности, даты, технологии, цифры.\n"
+        "- КАТЕГОРИЧЕСКИ запрещено придумывать места работы, проекты, метрики и проценты.\n"
+        "- Если для вакансии не хватает факта — не выдумывай его, а вынеси в раздел «Что уточнить».\n"
+        "- Ключевые слова вакансии вставляй только туда, где они подтверждены реальным опытом.\n"
+        "- Пиши по-русски, плотно и без воды. Без markdown-таблиц, без эмодзи в тексте резюме.\n"
+        "- Соблюдай формат ответа буквально: три секции с указанными маркерами.\n"
     )
+
+    if mode == "audit":
+        sys_prompt = (
+            "Ты — карьерный консультант и эксперт по ATS-фильтрам (HH.ru, LinkedIn). "
+            "Разбери резюме кандидата и покажи, что мешает ему проходить отбор.\n"
+            + common_rules +
+            "\nФОРМАТ ОТВЕТА:\n"
+            "=== РАЗБОР ===\n"
+            "3–6 конкретных проблем с цитатами из резюме (размытые формулировки, нет цифр, нерелевантный опыт).\n"
+            "=== КАК УСИЛИТЬ ===\n"
+            "Для каждой проблемы — переписанная формулировка строго из фактов кандидата (Было → Стало).\n"
+            "=== ЧТО УТОЧНИТЬ ===\n"
+            "1–2 вопроса кандидату, где не хватает конкретики.\n"
+        )
+        fallback_head = "🔬 Разбор резюме (локальный модуль, без ИИ)"
+    else:
+        focus = {
+            "numbers": "Сделай акцент на измеримых результатах, сроках и объёмах — но только на тех, что есть в резюме.",
+            "ats": "Переупакуй резюме под ключевые слова и требования вакансии, сохранив правдивость.",
+        }.get(mode, "Переупакуй резюме под ключевые слова и требования вакансии.")
+        sys_prompt = (
+            "Ты — карьерный консультант и редактор резюме, который готовит документ к отправке работодателю. "
+            f"{focus}\n" + common_rules +
+            "\nФОРМАТ ОТВЕТА:\n"
+            "=== РЕЗЮМЕ ===\n"
+            "Полный текст резюме, готовый к отправке: контакты (если были), целевая должность, "
+            "краткое «О себе» (3–4 предложения), ключевые навыки, опыт работы, образование.\n"
+            "=== ЧТО ИЗМЕНИЛ ===\n"
+            "3–5 пунктов: что переставлено, переформулировано и почему это подходит вакансии.\n"
+            "=== ЧТО УТОЧНИТЬ ===\n"
+            "1–2 вопроса кандидату, где не хватает конкретики.\n"
+        )
+        fallback_head = "🎯 Адаптация резюме (локальный ATS-модуль, без ИИ)"
+
+    user_prompt = (
+        f"РЕЗЮМЕ КАНДИДАТА:\n{base}\n\n"
+        f"ЦЕЛЕВАЯ ВАКАНСИЯ:\n{vac}\n\n"
+        f"РЕЖИМ: {mode}"
+    )
+    res = await llm.ask(sys_prompt, user_prompt, temperature=0.3)
+    if res and len(res.strip()) > 40:
+        return res.strip()
+
+    # Фолбэк: ИИ недоступен. Не выдаём советы вместо резюме молча —
+    # отдаём исходный текст и явно говорим, что он не изменён.
+    words = re.findall(r"[А-Яа-яЁёA-Za-z0-9\+\#\-\.]{4,}", vac)
+    keywords = list(dict.fromkeys(w.lower() for w in words))[:12]
+    if mode == "audit":
+        body = (
+            f"{fallback_head}\n\n"
+            "ИИ сейчас недоступен, поэтому показываю механическую проверку:\n"
+            f"• Ключевые слова вакансии для сверки: {', '.join(keywords) or '—'}\n"
+            "• Проверьте, что каждое из них есть в вашем резюме, если оно подтверждено опытом.\n"
+            "• Уберите формулировки «занимался», «участвовал», «помогал» — замените глаголами результата."
+        )
+        return body
+
+    return (
+        f"{fallback_head}\n\n"
+        "=== РЕЗЮМЕ ===\n"
+        f"{base}\n\n"
+        "=== ЧТО ИЗМЕНИЛ ===\n"
+        "• Текст не изменён: ИИ недоступен, поэтому переписывание не выполнялось.\n"
+        f"• Ключевые слова вакансии для ручной сверки: {', '.join(keywords) or '—'}\n\n"
+        "=== ЧТО УТОЧНИТЬ ===\n"
+        "• Подключите ключ ИИ в настройках, чтобы получить готовую переупаковку резюме."
+    )
+
+
+_ADAPTED_SECTION_RE = re.compile(r"(?m)^\s*={2,}\s*(.+?)\s*={2,}\s*$")
+
+
+def split_adapted_sections(text: str) -> Dict[str, str]:
+    """Разбирает ответ адаптации на секции по маркерам === НАЗВАНИЕ ===.
+
+    Возвращает {'resume'|'razbor', 'changes', 'questions', 'sections': {...}, 'raw': ...}.
+    Если маркеров нет — всё содержимое уходит в 'raw'.
+    """
+    raw = (text or "").strip()
+    matches = list(_ADAPTED_SECTION_RE.finditer(raw))
+    if not matches:
+        return {
+            "sections": {}, "resume": "", "razbor": "", "changes": "", "questions": "", "raw": raw
+        }
+
+    sections: Dict[str, str] = {}
+    for i, m in enumerate(matches):
+        start = m.end()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(raw)
+        sections[m.group(1).strip().lower()] = raw[start:end].strip()
+
+    def pick(*names: str) -> str:
+        for n in names:
+            for key, val in sections.items():
+                if n in key:
+                    return val
+        return ""
+
+    return {
+        "sections": sections,
+        "resume": pick("резюме"),
+        "razbor": pick("разбор"),
+        "changes": pick("изменил", "усилить"),
+        "questions": pick("уточнить"),
+        "raw": raw,
+    }
 
 
 async def generate_cover_letter(

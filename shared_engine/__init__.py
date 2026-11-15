@@ -11,6 +11,7 @@ from .engine import (
     cis_areas,
     deep_check_employer,
     extract_text_from_pdf_bytes,
+    fetch_hh_vacancy_details,
     generate_cover_letter,
     generate_crossplatform_search_hubs,
     generate_global_hubs,
@@ -22,6 +23,7 @@ from .engine import (
     search_hh,
     search_telegram_channels,
     search_trudvsem,
+    split_adapted_sections,
     verify_resume_facts,
 )
 from .social_search import (
@@ -43,6 +45,7 @@ __all__ = [
     "cis_areas",
     "deep_check_employer",
     "extract_text_from_pdf_bytes",
+    "fetch_hh_vacancy_details",
     "generate_cover_letter",
     "generate_crossplatform_search_hubs",
     "generate_global_hubs",
@@ -56,5 +59,6 @@ __all__ = [
     "search_social_networks",
     "search_telegram_channels",
     "search_trudvsem",
+    "split_adapted_sections",
     "verify_resume_facts",
 ]
