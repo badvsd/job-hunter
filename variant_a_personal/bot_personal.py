@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
 import html
 import json
 import logging
@@ -89,10 +90,18 @@ class PersonalDB:
         self.path = path
         self._init()
 
-    def _conn(self) -> sqlite3.Connection:
+    @contextmanager
+    def _conn(self):
         conn = sqlite3.connect(self.path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def _init(self) -> None:
         with self._conn() as c:
@@ -101,7 +110,7 @@ class PersonalDB:
                 CREATE TABLE IF NOT EXISTS profile (
                     user_id INTEGER PRIMARY KEY,
                     resume_text TEXT DEFAULT '',
-                    search_query TEXT DEFAULT 'Python разработчик',
+                    search_query TEXT DEFAULT 'Специалист',
                     city TEXT DEFAULT 'Москва',
                     min_salary INTEGER DEFAULT 0,
                     tone TEXT DEFAULT 'natural',
@@ -133,9 +142,12 @@ class PersonalDB:
                 ("tg_username", "TEXT DEFAULT ''"),
                 ("tg_name", "TEXT DEFAULT ''"),
                 ("geo", "TEXT DEFAULT 'ru'"),
+                ("career_preferences", "TEXT DEFAULT '{}'"),
             ):
                 if column not in cols:
                     c.execute(f"ALTER TABLE profile ADD COLUMN {column} {ddl}")
+            # Remove the historical demo profession from profiles that were never customised.
+            c.execute("UPDATE profile SET search_query = '' WHERE search_query = 'Python разработчик'")
 
             # До 5 A/B-копий резюме под разные направления и акценты (цифры, стек, команда, продукт, ATS)
             c.execute(
@@ -162,8 +174,8 @@ class PersonalDB:
             if not row:
                 default_ch = ",".join(DEFAULT_TG_CHANNELS)
                 c.execute(
-                    "INSERT INTO profile (user_id, tg_channels) VALUES (?, ?)",
-                    (user_id, default_ch),
+                    "INSERT INTO profile (user_id, tg_channels, search_query) VALUES (?, ?, ?)",
+                    (user_id, default_ch, ""),
                 )
                 row = c.execute("SELECT * FROM profile WHERE user_id = ?", (user_id,)).fetchone()
             return dict(row)
@@ -659,7 +671,7 @@ async def menu_social_search(message: Message, state: FSMContext) -> None:
         "Соберу свежие посты о найме: Telegram, Reddit, Discord, Bluesky, Mastodon, "
         "Hacker News, RemoteOK + умные шлюзы в закрытые сети (LinkedIn, Facebook, "
         "Instagram, X, ВКонтакте, ОК, Behance, Dribbble).\n\n"
-        "✏️ <b>Введите запрос</b> — например: «Python разработчик» или «дизайнер удалённо»:"
+        "✏️ <b>Введите запрос</b> — например: «Специалист» или «дизайнер удалённо»:"
     )
 
 
@@ -668,7 +680,7 @@ async def process_social_search(message: Message, state: FSMContext) -> None:
     await state.clear()
     query = (message.text or "").strip()
     if len(query) < 3:
-        await message.answer("Слишком короткий запрос. Например: «Python разработчик».")
+        await message.answer("Слишком короткий запрос. Например: «Специалист».")
         return
     prof = db.get_profile(message.from_user.id)
     geo = (prof.get("geo") or "ru").strip().lower()
@@ -1130,7 +1142,7 @@ async def _run_webhook(bot: Bot, dp: Dispatcher, webhook_url: str) -> None:
     site = web.TCPSite(runner, host, port)
     await site.start()
     logging.info("Webhook-сервер слушает http://%s:%s%s", host, port, path)
-    print("🚀 Вариант А (Personal Job Hunter Bot) запущен в webhook-режиме!")
+    print("Personal Job Hunter Bot started in webhook mode")
 
     try:
         # Держим процесс живым: aiohttp-сервер крутится в текущем event loop.
@@ -1154,6 +1166,8 @@ async def main() -> None:
 
     bot = Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
+    from shared_engine.career_bot import create_career_bot
+    dp.include_router(create_career_bot(db.get_profile))
     dp.include_router(router)
 
     # Кнопка-меню «Открыть приложение»: Mini App появляется в меню чата сразу,
@@ -1174,7 +1188,7 @@ async def main() -> None:
         # Сбрасываем вебхук, если он остался от предыдущего запуска, — иначе
         # long polling конфликтует («can't use getUpdates while webhook is active»).
         await bot.delete_webhook(drop_pending_updates=True)
-        print("🚀 Вариант А (Personal Job Hunter Bot) запущен и готов к работе!")
+        print("Personal Job Hunter Bot started and ready")
         await dp.start_polling(bot)
 
 

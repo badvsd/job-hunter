@@ -100,11 +100,14 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 personal_db = PersonalDB()
 saas_db = SaaSDB()
 
-DEFAULT_DEMO_RESUME = (
-    "Опытный специалист. Уверенный пользователь современных цифровых инструментов, "
-    "аналитика, автоматизация процессов, ведение проектов от идеи до результата, "
-    "работа в кросс-функциональной команде, ориентация на бизнес-метрики и качество."
-)
+MIN_RESUME_LENGTH = 25
+
+
+def _require_resume(text: str) -> str:
+    resume = (text or "").strip()
+    if len(resume) < MIN_RESUME_LENGTH:
+        raise HTTPException(status_code=400, detail="Сначала загрузите своё резюме")
+    return resume
 
 
 class SearchReq(BaseModel):
@@ -399,10 +402,6 @@ def _resumes_payload(user_id: int) -> Dict[str, Any]:
 
 async def _state_payload(user_id: int = 10001, mode: str = "personal") -> Dict[str, Any]:
     prof = personal_db.get_profile(user_id)
-    if not prof.get("resume_text"):
-        prof["resume_text"] = DEFAULT_DEMO_RESUME
-        personal_db.update_field(user_id, "resume_text", DEFAULT_DEMO_RESUME)
-
     saas_user, _ = saas_db.get_or_create_user(user_id, username="jonathan_flier")
     if not saas_user.get("resume_text"):
         saas_db.update_field(user_id, "resume_text", prof["resume_text"])
@@ -443,7 +442,9 @@ async def api_search(req: SearchReq, request: Request) -> Dict[str, Any]:
             return {"ok": False, "quota_exceeded": True, "error": msg}
 
     prof = personal_db.get_profile(req.user_id)
-    q = (req.query or prof.get("search_query") or "Python разработчик").strip()
+    q = (req.query or prof.get("search_query") or "").strip()
+    if len(q) < 2:
+        raise HTTPException(status_code=400, detail="Укажите профессию или задачу для поиска")
     city = (req.city or prof.get("city") or "Москва").strip()
     sal = req.min_salary if req.min_salary is not None else int(prof.get("min_salary") or 0)
     channels = [c.strip().lstrip("@") for c in (prof.get("tg_channels") or "").split(",") if c.strip()]
@@ -496,14 +497,16 @@ async def api_adapt_resume(req: AdaptResumeReq, request: Request) -> Dict[str, A
             return {"ok": False, "quota_exceeded": True, "error": msg}
 
     prof = personal_db.get_profile(req.user_id)
-    resume = (req.resume_text or prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip()
+    resume = (req.resume_text or prof.get("resume_text") or "").strip()
+    if len(resume) < 25:
+        raise HTTPException(status_code=400, detail="Сначала загрузите своё резюме")
     if req.resume_text and len(req.resume_text.strip()) > 25:
         personal_db.update_field(req.user_id, "resume_text", resume)
         saas_db.update_field(req.user_id, "resume_text", resume)
 
     vac = (req.vacancy_text or f"Целевая позиция: {prof.get('search_query', 'Специалист')}").strip()
     result = await adapt_resume_for_vacancy(resume, vac, mode=req.style)
-    fact_check = verify_resume_facts(resume, result, vac)
+    fact_check = verify_resume_facts(resume, split_adapted_sections(result).get("resume") or resume, vac)
     return {
         "ok": True,
         "result": result,
@@ -535,12 +538,12 @@ async def api_resumes_generate(req: ResumeGenerateReq, request: Request) -> Dict
             return {"ok": False, "quota_exceeded": True, "error": msg}
 
     prof = personal_db.get_profile(req.user_id)
-    base_resume = (req.resume_text or prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip()
+    base_resume = _require_resume(req.resume_text or prof.get("resume_text"))
     if req.resume_text and len(req.resume_text.strip()) > 25:
         personal_db.update_field(req.user_id, "resume_text", base_resume)
         saas_db.update_field(req.user_id, "resume_text", base_resume)
 
-    role = (req.target_role or prof.get("search_query") or "Python разработчик").strip()
+    role = (req.target_role or prof.get("search_query") or "Специалист").strip()
     focus_keys = (
         list(RESUME_FOCUSES.keys())
         if req.focus == "all" or req.focus not in RESUME_FOCUSES
@@ -585,7 +588,7 @@ async def api_resumes_match(req: ResumeMatchReq, request: Request) -> Dict[str, 
     """Автоматический выбор лучшей A/B-копии резюме под конкретную вакансию."""
     ensure_user(request, req.user_id)
     prof = personal_db.get_profile(req.user_id)
-    base_resume = (prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip()
+    base_resume = _require_resume(prof.get("resume_text"))
     variants = personal_db.get_resume_variants(req.user_id)
     match = pick_best_resume_variant(
         variants=variants,
@@ -647,7 +650,7 @@ async def api_cover_letter(req: CoverLetterReq, request: Request) -> Dict[str, A
             return {"ok": False, "quota_exceeded": True, "error": msg}
 
     prof = personal_db.get_profile(req.user_id)
-    base_resume = (req.resume_text or prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip()
+    base_resume = _require_resume(req.resume_text or prof.get("resume_text"))
     vac = (req.vacancy_text or f"Вакансия по направлению {prof.get('search_query')}").strip()
 
     variants = personal_db.get_resume_variants(req.user_id)
@@ -807,7 +810,7 @@ async def api_apply_enqueue(req: ApplyEnqueueReq, request: Request) -> Dict[str,
         raise HTTPException(status_code=400, detail="Нужна ссылка на вакансию")
 
     prof = personal_db.get_profile(req.user_id)
-    base_resume = (prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip()
+    base_resume = _require_resume(prof.get("resume_text"))
     variants = personal_db.get_resume_variants(req.user_id)
     vac_text = f"{req.title or 'Вакансия'} в {req.company or 'компании'}. {req.platform or ''}".strip()
     match = pick_best_resume_variant(
@@ -877,7 +880,7 @@ async def api_apply_run(req: ApplyRunReq, request: Request) -> Dict[str, Any]:
     ensure_user(request, req.user_id)
     prof = personal_db.get_profile(req.user_id)
     extra_cfg: Dict[str, Any] = {
-        "resume_text": (prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip(),
+        "resume_text": _require_resume(prof.get("resume_text")),
         "min_salary": int(prof.get("min_salary") or 0),
     }
     if req.answer_questions is not None:
@@ -917,7 +920,7 @@ async def api_apply_update_letter(req: ApplyUpdateLetterReq, request: Request) -
 async def api_apply_batch_enqueue(req: ApplyBatchReq, request: Request) -> Dict[str, Any]:
     ensure_user(request, req.user_id)
     prof = personal_db.get_profile(req.user_id)
-    resume = (prof.get("resume_text") or DEFAULT_DEMO_RESUME).strip()
+    resume = _require_resume(prof.get("resume_text"))
     variants = personal_db.get_resume_variants(req.user_id)
     tone = prof.get("tone") or "natural"
 
@@ -1020,6 +1023,9 @@ async def api_apply_clear(req: ApplyUserReq, request: Request) -> Dict[str, Any]
     }
 
 
+from webapp.career_api import create_career_router
+
+app.include_router(create_career_router(personal_db, saas_db, ensure_user))
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 SHOT_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/screenshots", StaticFiles(directory=str(SHOT_DIR)), name="screenshots")
@@ -1032,10 +1038,10 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "0.0.0.0")
     bots = configured_bots()
     mini = webapp_url("personal")
-    print(f"🕊 Веб-интерфейс и Mini App «Чайка Джонатан Ливингстон» запущен: http://{host}:{port}")
+    print(f"Web interface and Mini App started: http://{host}:{port}")
     if bots:
         print(f"   Telegram-боты: {', '.join(m for m, _ in bots)} | проверка initData включена")
     else:
-        print("   Telegram-боты не заданы → гостевой вход (MINIAPP_DEV_FALLBACK)")
-    print(f"   WebApp URL: {mini or 'не задан (нужен HTTPS-туннель, см. README)'}")
+        print("   Telegram bots are not configured; guest login is used (MINIAPP_DEV_FALLBACK)")
+    print(f"   WebApp URL: {mini or 'not configured (HTTPS tunnel required; see README)'}")
     uvicorn.run(app, host=host, port=port, log_level="info")

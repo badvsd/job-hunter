@@ -1,0 +1,46 @@
+{
+  "project": "Джонатан Ливингстон",
+  "updated_at": "2026-11-28",
+  "repository": "https://github.com/badvsd/job-hunter",
+  "branch": "feat/career-assistant-expansion",
+  "status": "local_implementation_verified_not_deployed",
+  "requirements": [
+    "Россия / вне России: страны, языки, опыт, найм, фриланс и русскоязычные диаспоры",
+    "Улучшение, адаптация и перевод резюме ИИ с сохранением фактов и исходника",
+    "Не подставлять Python-разработчика и демонстрационный опыт новым пользователям",
+    "Предлагать смежные роли по подтверждённым навыкам, с объяснением и возможностью отключить",
+    "Интервью: тренировка, самопрезентация, переговоры, личные границы",
+    "Платные международные услуги и сопровождение регистрации: без обещания готовой интеграции",
+    "Личные поисковые помощники по странам и мессенджерам, с явными границами доступа",
+    "Проверить модели, расширения ПК, GitHub, Railway, поиск и приложение; сохранить доказательства",
+    "Дать сравнение 20 вариантов хостинга с ограничениями для Docker, SQLite и Chromium"
+  ],
+  "verified": [
+    "Локальный git remote: badvsd/job-hunter",
+    "Создана рабочая ветка, существующие изменения сохранены",
+    "В проекте уже есть адаптация резюме; новые модули до 28.11 ещё не существовали",
+    "hyperresearch CLI установлен: v0.13.2; полный pipeline в OpenCode не выполнялся",
+    "GitHub public page reachable: repository exists, public, main, 15 commits at read time; remote README is stale about railway.json",
+    "Provider audit 2026-11-27: llm-router 13 generation_ok, a6api 8 generation_ok, freellmapi/fusion generation_ok; Xingchi 403, Z.ai 429, OpenRouter aliases mostly 404, OpenCode Go missing credentials",
+    "Local tests: test_career + test_api 17 passed; test_smoke 7 sections passed; py_compile passed; git diff --check passed",
+    "Local API tests cover auth, PDF extraction, country routing, consent, interview guide, 20-host catalog and empty profile",
+    "SQLite context fix verified: connections commit and close; repeated API tests no longer leak locked temporary DBs",
+    "Local HTTP smoke: /, /openapi.json, /api/health, /api/career/catalog, /api/hosting/top all 200; career plan returned 15 sources",
+    "Local Playwright UI smoke: resume, vacancy, career plan, interview, improve and translate controls rendered",
+    "Direct Windows server start fixed: startup logs no longer require UTF-8 console; Docker daemon still unavailable"
+  ],
+  "corrections": [
+    "Карточки subredditstats не подтверждают текущие правила, активность и существование Reddit-сообществ",
+    "404 у стороннего агрегатора не доказывает отсутствия сабреддита",
+    "Фоновая проверка 50 доменов отменена при перезапуске; результата нет",
+    "HTTP 200 главной страницы не проверяет поиск, доступность аккаунта или возможность отклика",
+    "Предыдущие субагентские саммари без прямых URL не являются проверенными исследованиями",
+    "Распознавание названия языка не означает достаточный уровень или право работать в стране"
+  ],
+  "unverified": ["Railway live deployment", "Telegram live", "Docker build", "macOS/Linux runtime"],
+  "research": [
+    {"url":"https://www.nber.org/papers/w30886","read":"2026-11-28","finding":"Полевой эксперимент почти с 500 тыс. соискателей: помощь в письменном оформлении резюме связана с ростом найма на 8% в исследованном онлайн-рынке. Не гарантия для любого рынка или генеративного ИИ."},
+    {"url":"https://esco.ec.europa.eu/en/classification/skills","read":"2026-11-28","finding":"Многоязычная классификация навыков и связей с профессиями. Основа для будущей интеграции; текущие рекомендации — объяснимые локальные эвристики."}
+  ],
+  "next": ["Повторить браузерный UI smoke", "Проверить Docker build при доступном Docker daemon", "Настроить Railway deploy вручную и проверить volume/PORT", "Подключить ESCO API как отдельную задачу", "Добавить реальные источники только после ToS/API проверки"]
+}

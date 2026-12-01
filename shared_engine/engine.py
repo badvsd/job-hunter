@@ -71,18 +71,18 @@ class LLMClient:
             self.upstreams.append({
                 "name": "gemini-openai",
                 "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                "model": "gemini-2.5-flash",
+                "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
                 "key": os.environ["GEMINI_API_KEY"],
             })
         if os.environ.get("GROQ_API_KEY"):
             self.upstreams.append({
                 "name": "groq",
                 "url": "https://api.groq.com/openai/v1/chat/completions",
-                "model": "openai/gpt-oss-120b",
+                "model": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
                 "key": os.environ["GROQ_API_KEY"],
             })
         # Локальный пул из папки free-llm-pool
-        self.upstreams.extend([
+        optional_upstreams = [
             {
                 "name": "local-pool-router",
                 "url": "http://127.0.0.1:8901/v1/chat/completions",
@@ -107,7 +107,12 @@ class LLMClient:
                 "model": "gpt-oss:20b",
                 "key": None,
             },
-        ])
+        ]
+        # Resume data must not silently leave for an unrelated public service.
+        if os.environ.get("LLM_USE_LOCAL_POOL", "1") == "1":
+            self.upstreams.append(optional_upstreams[0])
+        if os.environ.get("LLM_ALLOW_PUBLIC_FALLBACK") == "1":
+            self.upstreams.extend(optional_upstreams[1:])
 
     async def ask(
         self,
@@ -137,7 +142,10 @@ class LLMClient:
                     "max_tokens": 1800,
                 }
                 try:
-                    resp = await client.post(up["url"], json=payload, headers=headers)
+                    remaining = total_budget - (time.monotonic() - started)
+                    resp = await asyncio.wait_for(
+                        client.post(up["url"], json=payload, headers=headers), timeout=max(0.1, remaining)
+                    )
                     if resp.status_code == 200:
                         data = resp.json()
                         content = (
@@ -157,7 +165,7 @@ class LLMClient:
                     else:
                         log.warning("llm: %s -> HTTP %s", up["name"], resp.status_code)
                 except Exception as exc:  # noqa: BLE001
-                    log.warning("llm: %s недоступен (%r)", up["name"], exc)
+                    log.warning("llm: %s недоступен (%s)", up["name"], type(exc).__name__)
                     continue
         LAST_LLM_INFO.update({"upstream": None, "model": None, "seconds": round(time.monotonic() - started, 1)})
         return None
@@ -1723,14 +1731,13 @@ def verify_resume_facts(
     for t in adap_tech:
         if t in _STOP_TECH_WORDS or t in base_tech:
             continue
-        # Если термин взят из вакансии и попал в раздел «что уточнить» — не считаем галлюцинацией,
-        # но фиксируем, чтобы кандидат видел новые термины.
-        if t not in unverified_terms and t not in vac_low:
+        # A requirement in a vacancy is not evidence that the candidate has it.
+        if t not in unverified_terms:
             unverified_terms.append(t)
 
-    ok = len(invented_numbers) == 0 and len(unverified_terms) <= 2
+    ok = len(invented_numbers) == 0 and len(unverified_terms) == 0
     if ok:
-        badge = "Факты подтверждены · 0 выдумок"
+        badge = "Автопроверка не нашла новых чисел и терминов; факты нужно сверить"
     elif invented_numbers:
         badge = f"Проверьте цифры: {', '.join(invented_numbers[:3])}"
     else:
@@ -1741,6 +1748,8 @@ def verify_resume_facts(
         "invented_numbers": invented_numbers[:5],
         "unverified_terms": unverified_terms[:6],
         "badge": badge,
+        "requires_review": True,
+        "method": "lexical_heuristic_not_factual_verification",
     }
 
 
@@ -1755,78 +1764,8 @@ def _deterministic_variant(
     role = (target_role or "Специалист").strip()
     focus_key = focus_meta["focus"]
 
-    # Извлекаем реальные технологии и факты из базового резюме
-    techs = list(dict.fromkeys(re.findall(r"\b[A-Za-z][A-Za-z0-9+#.-]{1,}\b", base)))
-    years_m = re.search(r"(\d+\s*(?:\+\s*)?(?:года|лет|год))", base, re.I)
-    years_str = years_m.group(1) if years_m else "профильный коммерческий опыт"
-
-    sentences = [s.strip() for s in re.split(r"[\n.;]+", base) if len(s.strip()) > 10]
-    core_facts = "; ".join(sentences[:4]) if sentences else base[:280]
-    stack_line = ", ".join(techs[:10]) if techs else "современный профильный стек и цифровые инструменты"
-
-    if focus_key == "ats":
-        title = f"{role}"
-        body = (
-            f"🎯 **Заголовок резюме:** {title}\n\n"
-            f"💡 **О себе (ATS-фокус):**\n"
-            f"{role} ({years_str}). Ключевая специализация и стек: {stack_line}. "
-            f"Практический бэкграунд: {core_facts}.\n\n"
-            f"🛠 **Ключевые навыки для поднятия в топ:**\n`{stack_line}`\n\n"
-            f"📈 **Подача опыта (только подтверждённые факты):**\n"
-            f"• Профильная разработка и ведение задач по направлению «{role}».\n"
-            f"• Применение в работе: {stack_line}."
-        )
-    elif focus_key == "numbers":
-        title = f"{role} (Цифры и KPI)"
-        body = (
-            f"🎯 **Заголовок резюме:** {title}\n\n"
-            f"💡 **О себе (Акцент на измеримый вклад):**\n"
-            f"Практик ({years_str}) с ориентацией на измеримый бизнес-эффект, соблюдение SLA и качество релизов. "
-            f"Подтверждённый опыт: {core_facts}.\n\n"
-            f"🛠 **Инструменты достижения результата:**\n`{stack_line}`\n\n"
-            f"📈 **Фокус в описании мест работы:**\n"
-            f"• Доведение задач от постановки до продакшена ({years_str}).\n"
-            f"• Оптимизация и автоматизация рабочих процессов на базе: {stack_line}."
-        )
-    elif focus_key == "stack":
-        top_tech = ", ".join(techs[:3]) if techs else role
-        title = f"{role} ({top_tech})"
-        body = (
-            f"🎯 **Заголовок резюме:** {title}\n\n"
-            f"💡 **О себе (Технический и архитектурный фокус):**\n"
-            f"Инженер-практик ({years_str}). Глубокая работа со стеком: {stack_line}. "
-            f"Решаемые задачи: {core_facts}.\n\n"
-            f"🛠 **Ядро технологического стека:**\n`{stack_line}`\n\n"
-            f"📈 **Технические акценты опыта:**\n"
-            f"• Проектирование, интеграция и поддержка решений на {stack_line}.\n"
-            f"• Чистый поддерживаемый код, автоматизация и диагностика."
-        )
-    elif focus_key == "team":
-        title = f"{role} (Команда и процессы)"
-        body = (
-            f"🎯 **Заголовок резюме:** {title}\n\n"
-            f"💡 **О себе (Команда, процессы и автономность):**\n"
-            f"Самостоятельный специалист ({years_str}) с опытом кросс-функционального взаимодействия, "
-            f"выстраивания прозрачных процессов и доведения командных целей до результата. База: {core_facts}.\n\n"
-            f"🛠 **Стек и среда взаимодействия:**\n`{stack_line}`\n\n"
-            f"📈 **Командные акценты опыта:**\n"
-            f"• Согласование технических и продуктовых решений со смежными командами.\n"
-            f"• Поддержание качества, ревью и предсказуемости поставок."
-        )
-    else:
-        title = f"{role} (Продукт и бизнес)"
-        body = (
-            f"🎯 **Заголовок резюме:** {title}\n\n"
-            f"💡 **О себе (Продуктовый и бизнес-фокус):**\n"
-            f"Специалист ({years_str}), связывающий технические решения ({stack_line}) с задачами продукта "
-            f"и удобством конечного пользователя. Опыт: {core_facts}.\n\n"
-            f"🛠 **Инструментарий:**\n`{stack_line}`\n\n"
-            f"📈 **Продуктовые акценты опыта:**\n"
-            f"• Выпуск востребованной функциональности от идеи до продакшена.\n"
-            f"• Фокус на надёжности сервиса и ценности для бизнеса."
-        )
-
-    return title, body
+    # Offline templates must preserve the source rather than invent a career.
+    return role, base
 
 
 async def build_resume_variant(

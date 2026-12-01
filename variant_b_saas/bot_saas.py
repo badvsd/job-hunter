@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
 import datetime as dt
 import logging
 import os
@@ -116,10 +117,18 @@ class SaaSDB:
         self.path = path
         self._init()
 
-    def _conn(self) -> sqlite3.Connection:
+    @contextmanager
+    def _conn(self):
         conn = sqlite3.connect(self.path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def _init(self) -> None:
         with self._conn() as c:
@@ -880,7 +889,7 @@ async def _run_webhook(bot: Bot, dp: Dispatcher, webhook_url: str) -> None:
     site = web.TCPSite(runner, host, port)
     await site.start()
     logging.info("Webhook-сервер слушает http://%s:%s%s", host, port, path)
-    print("💼 Вариант Б (Commercial SaaS Job Hunter Bot) запущен в webhook-режиме!")
+    print("Commercial SaaS Job Hunter Bot started in webhook mode")
 
     try:
         # Держим процесс живым: aiohttp-сервер крутится в текущем event loop.
@@ -904,13 +913,15 @@ async def main() -> None:
 
     bot = Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()
+    from shared_engine.career_bot import create_career_bot
+    dp.include_router(create_career_bot(lambda uid: db.get_or_create_user(uid)[0], db.check_and_consume_quota))
     dp.include_router(router)
 
     webhook_url = os.environ.get("WEBHOOK_URL", "").strip()
     if webhook_url:
         await _run_webhook(bot, dp, webhook_url)
     else:
-        print("💼 Вариант Б (Commercial SaaS Job Hunter Bot) запущен и готов к работе!")
+        print("Commercial SaaS Job Hunter Bot started and ready")
         await dp.start_polling(bot)
 
 

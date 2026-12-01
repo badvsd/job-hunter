@@ -31,7 +31,7 @@ from variant_b_saas.bot_saas import SaaSDB
 
 async def run_tests() -> None:
     print("=== 1. ТЕСТ МУЛЬТИПЛАТФОРМЕННОГО ПОИСКА (HH.ru + Работа России + TG + Агрегаторы) ===")
-    vacancies = await search_all_platforms("Python разработчик", city="Москва")
+    vacancies = await search_all_platforms("Менеджер", city="Москва")
     print(f"Найдено карточек/источников: {len(vacancies)}")
     for v in vacancies[:5]:
         print(f" - [{v.platform}] {v.title} | {v.company} | {v.salary} | {v.trust_badge}")
@@ -124,7 +124,7 @@ async def run_tests() -> None:
     from shared_engine import search_social_networks
 
     soc = await search_social_networks(
-        "Python разработчик", city="", limit_per_network=2,
+        "Менеджер", city="", limit_per_network=2,
     )
     assert all(k in soc for k in ("items", "hubs", "networks", "stats", "total_live"))
     assert soc["total_networks"] >= 10

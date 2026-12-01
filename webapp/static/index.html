@@ -848,7 +848,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
 
       <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
         <div class="field-label">Запрос (или слово «разработчик», «дизайнер», «маркетолог»…)</div>
-        <input class="inp" id="socQuery" placeholder="Например: Python разработчик удалённо">
+        <input class="inp" id="socQuery" placeholder="Например: специалист удалённо">
         <div class="chips" id="socNetChips" style="padding:0"></div>
         <button class="btn-primary" id="socSearchBtn" style="height:44px">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg>
@@ -887,8 +887,13 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
             Под вакансию</button>
           <button class="btn-ghost" id="auditBtn" style="height:42px;font-size:13px">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
-            Разбор</button>
+             Разбор</button>
+          <button class="btn-ghost" id="improveBtn" style="height:42px">Улучшить резюме</button>
         </div>
+        <label class="tiny"><input type="checkbox" id="aiConsent"> Разрешаю отправить текст настроенным провайдерам ИИ. Контакты будут скрыты; прочие личные сведения удалите перед отправкой.</label>
+        <label class="field-label" for="translateLanguage">Язык перевода</label>
+        <select class="inp" id="translateLanguage"><option value="en">English</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option><option value="zh">中文</option><option value="ja">日本語</option><option value="tr">Türkçe</option><option value="pl">Polski</option></select>
+        <button class="btn-ghost" id="translateBtn" style="height:42px">Подготовить перевод</button>
       </div>
 
       <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
@@ -904,6 +909,19 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
       </div>
 
       <div id="resumeOut"></div>
+
+      <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <h3>Другие возможности поиска</h3>
+        <p class="tiny">Вы решаете, расширять ли поиск. Рекомендации смежных ролей — гипотезы по вашему опыту.</p>
+        <label for="careerRole">Профессия / задача</label><input class="inp" id="careerRole" placeholder="Например: бухгалтер, преподаватель, логист">
+        <label for="careerRegion">Где искать</label><select class="inp" id="careerRegion"><option value="russia">В России</option><option value="abroad">Вне России</option></select>
+        <label for="careerCountry">Страна за рубежом</label><select class="inp" id="careerCountry"><option value="">Выберите страну</option></select>
+        <label class="tiny"><input type="checkbox" id="careerAlternatives" checked> Показывать до трёх смежных направлений</label>
+        <button class="btn-primary" id="careerPlanBtn" style="height:44px">Подобрать площадки и варианты</button>
+        <div id="careerOut" aria-live="polite"></div>
+        <button class="btn-ghost" id="interviewGuideBtn" style="height:42px">Подготовиться к собеседованию</button>
+        <div id="interviewOut" aria-live="polite"></div>
+      </div>
 
       <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:11px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -1938,42 +1956,68 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
   $('pdfInput').addEventListener('change', function () {
     var f = this.files && this.files[0];
     if (!f) return;
-    toast('PDF распознаётся на сервере бота. В веб-версии вставьте текст резюме.', 'err');
+    if (f.size > 4 * 1024 * 1024) { toast('PDF должен быть меньше 4 МБ', 'err'); return; }
+    fetch('/api/resume/import?user_id=' + encodeURIComponent(S.user_id), {
+      method: 'POST', headers: { 'Content-Type': 'application/pdf', 'X-Session': S.session || '' }, body: f
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail); return j; }); })
+      .then(function (j) { $('resumeText').value = j.text; toast('Текст извлечён. Проверьте и сохраните.', 'ok'); })
+      .catch(function (e) { toast(e.message || 'Не удалось прочитать PDF', 'err'); });
   });
 
   function showOut(html) { $('resumeOut').innerHTML = html; }
 
-  $('adaptBtn').addEventListener('click', function () {
-    var vac = $('vacText').value.trim();
-    if (!vac) { toast('Вставьте текст вакансии'); return; }
-    showOut('<div class="card loading"><span class="spinner"></span>Джонатан перестраивает акценты резюме…</div>');
-    api('/api/adapt-resume', {
-      user_id: S.user_id, mode: mode,
-      resume_text: $('resumeText').value.trim(), vacancy_text: vac, style: 'ats'
+  function editResume(operation, language) {
+    if (!$('aiConsent').checked) { toast('Подтвердите передачу текста ИИ', 'err'); return; }
+    showOut('<div class="card loading">Готовлю черновик…</div>');
+    api('/api/resume/improve', {
+      user_id: S.user_id, mode: mode, resume_text: $('resumeText').value.trim(),
+      vacancy_text: $('vacText').value.trim(), operation: operation, target_language: language || 'ru', consent: true
     }).then(function (j) {
-      showOut('<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">' +
-        '<div class="sec-title"><span>адаптация под вакансию</span><span class="line"></span></div>' +
-        '<div class="ai-out"><div class="prose">' + fmt(j.result || j.error || '') + '</div></div>' +
-        '<div class="copy-row"><button class="btn-ghost" style="flex:1;height:42px" id="copyAdapt">Скопировать</button></div></div>');
-      $('copyAdapt').addEventListener('click', function () {
-        var ready = (j.sections && (j.sections.resume || j.sections.razbor)) || j.result || '';
-        copyText(ready, $('copyAdapt'));
-      });
-    }).catch(function () { showOut('<div class="card" style="padding:16px">Не получилось. Попробуйте снова.</div>'); });
+      showOut('<div class="card" style="padding:16px"><p>' + esc(j.notice || '') + '</p><div class="prose">' + fmt(j.resume || '') + '</div><p>' + esc(j.changes || '') + '</p><p>' + esc(j.questions || '') + '</p>' +
+        (j.generated ? '<button class="btn-ghost" id="copyNewResume">Скопировать черновик</button>' : '') + '</div>');
+      if (j.generated) $('copyNewResume').onclick = function () { copyText(j.resume, this); };
+    }).catch(function (e) { showOut('<div class="card" style="padding:16px">' + esc(e.message) + '</div>'); });
+  }
+  $('improveBtn').onclick = function () { editResume('improve'); };
+  $('translateBtn').onclick = function () { editResume('translate', $('translateLanguage').value); };
+
+  api('/api/career/catalog').then(function (j) {
+    j.countries.filter(function (c) { return c.code !== 'ru'; }).forEach(function (c) {
+      var option = document.createElement('option'); option.value = c.code; option.textContent = c.name; $('careerCountry').appendChild(option);
+    });
+  }).catch(function () { $('careerOut').textContent = 'Каталог временно недоступен.'; });
+
+  $('careerPlanBtn').onclick = function () {
+    $('careerOut').textContent = 'Подбираю варианты…';
+    api('/api/career/plan', { user_id: S.user_id, mode: mode, resume_text: $('resumeText').value.trim(), role: $('careerRole').value.trim(),
+      region: $('careerRegion').value, countries: $('careerRegion').value === 'abroad' && $('careerCountry').value ? [$('careerCountry').value] : [], alternatives_enabled: $('careerAlternatives').checked
+    }).then(function (j) {
+      var html = '<p>' + esc(j.notice) + '</p>';
+      if (j.needs_country) html += '<p>Выберите страну для местных площадок и диаспор.</p>';
+      if (j.international_offer && j.region === 'russia') html += '<p>В резюме указан иностранный язык. При желании выберите «Вне России», чтобы рассмотреть зарубежные площадки.</p>';
+      html += '<p>' + j.languages.map(function (l) { return esc(l.code + ': ' + l.level); }).join(' · ') + '</p>';
+      j.alternatives.forEach(function (a) { html += '<p><b>' + esc(a.title) + '</b><br>Основание: «' + esc(a.evidence) + '». ' + esc(a.next_step) + '</p>'; });
+      html += '<h4>Площадки — переход к поиску</h4>';
+      j.sources.forEach(function (s) { html += '<p><a target="_blank" rel="noopener noreferrer" href="' + esc(s.url) + '">' + esc(s.name) + '</a> · ' + esc(s.kind) + '</p>'; });
+      html += '<details><summary>Поиск групп и диаспор (непроверенные поисковые ссылки)</summary>';
+      j.communities.forEach(function (s) { html += '<p><a target="_blank" rel="noopener noreferrer" href="' + esc(s.url) + '">' + esc(s.name) + '</a></p>'; });
+      html += '</details><details><summary>Дополнительные способы</summary><p>' + j.more_methods.map(esc).join('<br>') + '</p></details>';
+      html += '<details><summary>Дополнительные услуги</summary><p>Международный подбор, перевод, сопровождение регистрации и настройка личного бота — варианты платных услуг. Оплата отдельных услуг и авторегистрация пока не подключены.</p><p>WhatsApp, WeChat, LINE и закрытые чаты: только разрешённый доступ и ручное сопровождение. Для публичных Telegram-каналов используйте настройки источников.</p></details>';
+      $('careerOut').innerHTML = html;
+    }).catch(function (e) { $('careerOut').textContent = e.message; });
+  };
+  $('interviewGuideBtn').onclick = function () {
+    api('/api/interview/guide', { user_id: S.user_id, role: $('careerRole').value.trim(), vacancy_text: $('vacText').value.trim() }).then(function (j) {
+      $('interviewOut').innerHTML = '<h4>Подготовка и самопрезентация</h4><p>' + j.preparation.map(esc).join('<br>') + '</p><p>' + esc(j.self_presentation) + '</p><h4>Тренировочные вопросы</h4><p>' + j.questions.map(esc).join('<br>') + '</p><h4>Личные границы</h4><p>' + j.boundaries.map(esc).join('<br>') + '</p><h4>Самопомощь</h4><p>' + j.self_help.map(esc).join('<br>') + '</p><p>' + esc(j.notice) + '</p>';
+    }).catch(function (e) { $('interviewOut').textContent = e.message; });
+  };
+
+  $('adaptBtn').addEventListener('click', function () {
+    editResume('adapt');
   });
 
   $('auditBtn').addEventListener('click', function () {
-    showOut('<div class="card loading"><span class="spinner"></span>ИИ-коуч ищет слабые места в резюме…</div>');
-    api('/api/adapt-resume', {
-      user_id: S.user_id, mode: mode,
-      resume_text: $('resumeText').value.trim(),
-      vacancy_text: 'Найди слабые формулировки без цифр и предложи усиление.',
-      style: 'audit'
-    }).then(function (j) {
-      showOut('<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">' +
-        '<div class="sec-title"><span>разбор резюме</span><span class="line"></span></div>' +
-        '<div class="ai-out"><div class="prose">' + fmt(j.result || j.error || '') + '</div></div></div>');
-    });
+    editResume('audit');
   });
 
   $('letterBtn').addEventListener('click', function () {
@@ -2014,7 +2058,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
     host.innerHTML = list.map(function (v) {
       var isWin = winnerSlot && intEq(v.slot, winnerSlot);
       var factCls = v.fact_ok !== false ? 'st-sent' : 'st-ready';
-      var shortBadge = v.fact_ok !== false ? '✓ 0 выдумок' : 'проверьте факты';
+      var shortBadge = v.fact_ok !== false ? 'автопроверка пройдена' : 'проверьте факты';
       return '<div class="card" style="padding:12px 13px;background:var(--surface-2);border-color:' +
         (isWin ? 'var(--sage)' : 'var(--line)') + '">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +

@@ -1,0 +1,1346 @@
+{
+  "checked_at": "2026-11-27T21:53:42.889418+00:00",
+  "scope": "configured OpenAI-compatible routes, synthetic text only",
+  "repeat": 2,
+  "providers": [
+    {
+      "provider": "freellmapi",
+      "configured_models": 2,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "auto",
+          "model": "auto",
+          "listed": true,
+          "attempts": [
+            {
+              "http": "transport_or_format_error",
+              "text_received": false
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 57.47
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "fusion",
+          "model": "fusion",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 23.3
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 64.76
+            }
+          ],
+          "status": "generation_ok"
+        }
+      ],
+      "credential_present": true,
+      "catalog_count": 318
+    },
+    {
+      "provider": "opencode-go",
+      "configured_models": 37,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "beam-free",
+          "model": "beam-free",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "deepseek-v4.1-flash",
+          "model": "deepseek-v4.1-flash",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "deepseek-v4-pro",
+          "model": "deepseek-v4-pro",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "glm-5.3",
+          "model": "glm-5.3",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "glm-5.3-flash",
+          "model": "glm-5.3-flash",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "grok-4.7",
+          "model": "grok-4.7",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "muse-spark-1.2-contributor",
+          "model": "muse-spark-1.2-contributor",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "muse-spark-1.3-contributor",
+          "model": "muse-spark-1.3-contributor",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "gpt-5.6-luna",
+          "model": "gpt-5.6-luna",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "gpt-6-luna",
+          "model": "gpt-6-luna",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "claude-haiku-5-5",
+          "model": "claude-haiku-5-5",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "hy3",
+          "model": "hy3",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "hy4-preview",
+          "model": "hy4-preview",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "hy4",
+          "model": "hy4",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "hy4-flash-free",
+          "model": "hy4-flash-free",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "kimi-k2.7-code",
+          "model": "kimi-k2.7-code",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "kimi-k3",
+          "model": "kimi-k3",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "kimi-k3.1-pro",
+          "model": "kimi-k3.1-pro",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "mimo-v2.6-flash",
+          "model": "mimo-v2.6-flash",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "mimo-v2.6-pro",
+          "model": "mimo-v2.6-pro",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "minimax-m3",
+          "model": "minimax-m3",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "minimax-m3.1-flash",
+          "model": "minimax-m3.1-flash",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "step-5-preview",
+          "model": "step-5-preview",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "qwen3.8-max",
+          "model": "qwen3.8-max",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "qwen3.8-flash",
+          "model": "qwen3.8-flash",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "qwen3.7-plus",
+          "model": "qwen3.7-plus",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "qwen4-max",
+          "model": "qwen4-max",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "longcat-2.5",
+          "model": "longcat-2.5",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "gemini-4-argon",
+          "model": "gemini-4-argon",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "iceman-contributor-free",
+          "model": "iceman-contributor-free",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "hungerg-free",
+          "model": "hungerg-free",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "jev-1.14",
+          "model": "jev-1.14",
+          "listed": true,
+          "attempts": [],
+          "status": "missing_credentials"
+        },
+        {
+          "alias": "gemini-decision-1",
+          "model": "gemini-decision-1",
+          "listed": true,
+          "attempts": [],
+          "status": "non_chat_not_tested"
+        },
+        {
+          "alias": "gpt-6-luna-decision",
+          "model": "gpt-6-luna-decision",
+          "listed": true,
+          "attempts": [],
+          "status": "non_chat_not_tested"
+        },
+        {
+          "alias": "text-embedding-3-small",
+          "model": "text-embedding-3-small",
+          "listed": true,
+          "attempts": [],
+          "status": "non_chat_not_tested"
+        },
+        {
+          "alias": "qwen3-embedding-8b",
+          "model": "qwen3-embedding-8b",
+          "listed": true,
+          "attempts": [],
+          "status": "non_chat_not_tested"
+        },
+        {
+          "alias": "gemini-embedding-2",
+          "model": "gemini-embedding-2",
+          "listed": true,
+          "attempts": [],
+          "status": "non_chat_not_tested"
+        }
+      ],
+      "credential_present": false,
+      "catalog_count": 37
+    },
+    {
+      "provider": "xingchi",
+      "configured_models": 19,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "gpt-6.1-sol",
+          "model": "gpt-6.1-sol",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 60.02
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 55.19
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6",
+          "model": "gpt-6",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 60.05
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 55.16
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6-astra",
+          "model": "gpt-6-astra",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 71.86
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 44.94
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.2",
+          "model": "gpt-5.2",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 60.5
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.73
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.6",
+          "model": "gpt-5.6",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 60.52
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.95
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6.1-terra",
+          "model": "gpt-6.1-terra",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 60.77
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.7
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6.2-sol",
+          "model": "gpt-6.2-sol",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 60.78
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.72
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6.2-astra",
+          "model": "gpt-6.2-astra",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.02
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.7
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6-sol",
+          "model": "gpt-6-sol",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.06
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.67
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.6-sol",
+          "model": "gpt-5.6-sol",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.28
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.5
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.6-terra",
+          "model": "gpt-5.6-terra",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.33
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.66
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6-luna",
+          "model": "gpt-6-luna",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.55
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.44
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.6-luna",
+          "model": "gpt-5.6-luna",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.59
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.45
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.5",
+          "model": "gpt-5.5",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.81
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.44
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.4",
+          "model": "gpt-5.4",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 61.86
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.41
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.4-mini",
+          "model": "gpt-5.4-mini",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 62.06
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.27
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-5.3-codex-spark",
+          "model": "gpt-5.3-codex-spark",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 62.12
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.41
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "codex-mini-latest",
+          "model": "codex-mini-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 62.33
+            },
+            {
+              "http": 403,
+              "text_received": false,
+              "seconds": 54.22
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "xingchi-gpt-6",
+          "model": "xingchi-gpt-6",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 62.41
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 54.2
+            }
+          ],
+          "status": "generation_failed"
+        }
+      ],
+      "credential_present": true,
+      "catalog_count": 1
+    },
+    {
+      "provider": "openrouter",
+      "configured_models": 6,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "claude-sonnet-latest",
+          "model": "claude-sonnet-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 31.33
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 59.78
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "claude-opus-latest",
+          "model": "claude-opus-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 31.52
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 59.03
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "claude-haiku-latest",
+          "model": "claude-haiku-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 31.72
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 58.91
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "deepseek-v4-flash-latest",
+          "model": "deepseek-v4-flash-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 31.92
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 58.8
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gemini-2.5-flash-latest",
+          "model": "gemini-2.5-flash-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 400,
+              "text_received": false,
+              "seconds": 32.11
+            },
+            {
+              "http": 400,
+              "text_received": false,
+              "seconds": 58.7
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-astra-latest",
+          "model": "gpt-astra-latest",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 32.3
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 58.61
+            }
+          ],
+          "status": "generation_failed"
+        }
+      ],
+      "credential_present": true,
+      "catalog_count": 440
+    },
+    {
+      "provider": "llm-router",
+      "configured_models": 15,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "auto",
+          "model": "auto",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 25.02
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 60.92
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "claude-opus-4-5",
+          "model": "claude-opus-4-5",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 24.59
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 58.77
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "claude-sonnet-4-5",
+          "model": "claude-sonnet-4-5",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 24.59
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 56.25
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "claude-haiku-4-5",
+          "model": "claude-haiku-4-5",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 25.72
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 61.72
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "freellm-opus",
+          "model": "freellm-opus",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 26.69
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 60.78
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "freellm-sonnet",
+          "model": "freellm-sonnet",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 27.19
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 61.38
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "freellm-haiku",
+          "model": "freellm-haiku",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 30.19
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 59.66
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "freellm-auto",
+          "model": "freellm-auto",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 27.73
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 60.62
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "nemotron-3-nano-omni-30b-a3b-reasoning",
+          "model": "nemotron-3-nano-omni-30b-a3b-reasoning",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 28.64
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 60.39
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "backup-glm-5.3-flash",
+          "model": "backup-glm-5.3-flash",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 30.17
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 59.47
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "backup-deepseek-v4-flash",
+          "model": "backup-deepseek-v4-flash",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 30.19
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 60.11
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gpt-oss-20b",
+          "model": "gpt-oss-20b",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 31.42
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 59.28
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gpt-oss-120b",
+          "model": "gpt-oss-120b",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 31.19
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 59.51
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "nvidia-nemotron-3-nano-30b-a3b",
+          "model": "nvidia-nemotron-3-nano-30b-a3b",
+          "listed": true,
+          "attempts": [
+            {
+              "http": "transport_or_format_error",
+              "text_received": false
+            },
+            {
+              "http": "transport_or_format_error",
+              "text_received": false
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "gpt-6-luna",
+          "model": "gpt-6-luna",
+          "listed": true,
+          "attempts": [
+            {
+              "http": "transport_or_format_error",
+              "text_received": false
+            },
+            {
+              "http": "transport_or_format_error",
+              "text_received": false
+            }
+          ],
+          "status": "generation_failed"
+        }
+      ],
+      "credential_present": true,
+      "catalog_count": 548
+    },
+    {
+      "provider": "a6api",
+      "configured_models": 11,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "claude-sonnet-5",
+          "model": "claude-sonnet-5",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 39.8
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 58.16
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "claude-opus-5",
+          "model": "claude-opus-5",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 40.95
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 51.8
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gpt-6.1-sol",
+          "model": "gpt-6.1-sol",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 42.62
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 50.59
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gpt-6-sol",
+          "model": "gpt-6-sol",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 47.58
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 54.38
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gpt-6-luna",
+          "model": "gpt-6-luna",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 65.78
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 54.95
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gemini-2.5-flash",
+          "model": "gemini-2.5-flash",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 48.84
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 54.45
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "gemini-2.5-pro",
+          "model": "gemini-2.5-pro",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 55.12
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 52.5
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "deepseek-v4-flash",
+          "model": "deepseek-v4-flash",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 51.84
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 54.38
+            }
+          ],
+          "status": "generation_ok"
+        },
+        {
+          "alias": "qwen3-max",
+          "model": "qwen3-max",
+          "listed": false,
+          "attempts": [
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 52.06
+            },
+            {
+              "http": 404,
+              "text_received": false,
+              "seconds": 54.38
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "glm-5.3",
+          "model": "glm-5.3",
+          "listed": true,
+          "attempts": [
+            {
+              "http": "transport_or_format_error",
+              "text_received": false
+            },
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 44.11
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "glm-5.3-flash",
+          "model": "glm-5.3-flash",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 200,
+              "text_received": true,
+              "seconds": 56.23
+            },
+            {
+              "http": 200,
+              "text_received": false,
+              "seconds": 52.99
+            }
+          ],
+          "status": "generation_failed"
+        }
+      ],
+      "credential_present": true,
+      "catalog_count": 177
+    },
+    {
+      "provider": "zai-api",
+      "configured_models": 3,
+      "catalog_status": 200,
+      "models": [
+        {
+          "alias": "glm-5.3",
+          "model": "glm-5.3",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 429,
+              "text_received": false,
+              "seconds": 56.52
+            },
+            {
+              "http": 429,
+              "text_received": false,
+              "seconds": 52.91
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "glm-5.3-flash",
+          "model": "glm-5.3-flash",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 429,
+              "text_received": false,
+              "seconds": 56.97
+            },
+            {
+              "http": 429,
+              "text_received": false,
+              "seconds": 52.89
+            }
+          ],
+          "status": "generation_failed"
+        },
+        {
+          "alias": "glm-5",
+          "model": "glm-5",
+          "listed": true,
+          "attempts": [
+            {
+              "http": 429,
+              "text_received": false,
+              "seconds": 57.42
+            },
+            {
+              "http": 429,
+              "text_received": false,
+              "seconds": 52.86
+            }
+          ],
+          "status": "generation_failed"
+        }
+      ],
+      "credential_present": true,
+      "catalog_count": 13
+    },
+    {
+      "provider": "nvidia-nim",
+      "configured_models": 1,
+      "catalog_status": "transport_or_format_error",
+      "models": [
+        {
+          "alias": "nemotron-3-ultra",
+          "model": "nemotron-3-ultra",
+          "listed": false,
+          "attempts": [],
+          "status": "missing_credentials"
+        }
+      ],
+      "credential_present": false
+    }
+  ]
+}
