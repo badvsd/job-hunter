@@ -379,6 +379,9 @@ a{color:var(--clay);text-decoration:none}
 }
 .deck-nav button:disabled{opacity:.35}
 .deck-nav .cnt{flex:1;text-align:center;font-size:12px;color:var(--ink-3);font-weight:650;letter-spacing:.04em}
+.deck-nav[hidden]{display:none}
+.deck-size{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--ink-2)}
+.deck-size select{width:90px;flex:none}
 
 /* ── Резюме ── */
 .ta{
@@ -806,12 +809,21 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
         <button class="chip" data-src="hubs">🟦 Авито / ВК / LinkedIn</button>
       </div>
 
+      <label class="deck-size" for="deckPageSize">Вакансий на странице
+        <select class="inp" id="deckPageSize">
+          <option value="1">1</option>
+          <option value="20" selected>20</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </label>
+
       <div class="deck-nav">
-        <button id="deckPrev" disabled aria-label="Назад">
+        <button id="deckPrev" disabled aria-label="Предыдущая страница">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <div class="cnt" id="deckCount">ещё не искали</div>
-        <button id="deckNext" disabled aria-label="Дальше">
+        <div class="cnt" id="deckCount" role="status" aria-live="polite">ещё не искали</div>
+        <button id="deckNext" disabled aria-label="Следующая страница">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
@@ -834,6 +846,11 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
           <b>Джонатан ждёт маршрут</b>
           <span>Введите профессию и нажмите «Искать» — вакансии прилетят сюда с проверкой на мошенничество.</span>
         </div>
+      </div>
+      <div class="deck-nav" id="deckNavBottom" hidden>
+        <button id="deckPrevBottom" disabled aria-label="Предыдущая страница снизу">←</button>
+        <div class="cnt" id="deckCountBottom"></div>
+        <button id="deckNextBottom" disabled aria-label="Следующая страница снизу">→</button>
       </div>
     </div>
   </section>
@@ -1091,7 +1108,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
       <div class="card">
         <div class="row">
           <div class="t"><b>Профессия</b><small>поисковый запрос</small></div>
-          <input id="profQuery" style="width:150px;text-align:right;border:none;outline:none;background:none;font-size:14px;color:var(--ink-2)" placeholder="Python">
+          <input id="profQuery" style="width:150px;text-align:right;border:none;outline:none;background:none;font-size:14px;color:var(--ink-2)" placeholder="Укажите профессию">
         </div>
         <div class="row">
           <div class="t"><b>Город</b><small>или «Удалённо»</small></div>
@@ -1157,7 +1174,9 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
   'use strict';
 
   var S = { mode: 'personal', user_id: 10001, personal: {}, saas: {}, plans: {} };
-  var deck = { items: [], idx: 0 };
+  var deckPageSizes = [1, 20, 50, 100];
+  var savedPageSize = Number(localStorage.getItem('gull-page-size'));
+  var deck = { items: [], page: 0, pageSize: deckPageSizes.indexOf(savedPageSize) >= 0 ? savedPageSize : 20, loading: false };
   var counters = { checked: 0, letters: 0, trusted: 0 };
 
   // ── Утилиты ────────────────────────────────────────────────
@@ -1526,23 +1545,27 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
     return 't-bad';
   }
 
-  function renderDeck() {
-    var host = $('deck');
-    var items = deck.items;
-    var batchBar = $('deckBatchBar');
-    if (!items.length) {
-      $('deckCount').textContent = 'ничего не найдено';
-      $('deckPrev').disabled = true;
-      $('deckNext').disabled = true;
-      if (batchBar) batchBar.style.display = 'none';
-      return;
-    }
-    if (batchBar) batchBar.style.display = 'flex';
-    var v = items[deck.idx];
-    $('deckCount').textContent = (deck.idx + 1) + ' из ' + items.length;
-    $('deckPrev').disabled = deck.idx <= 0;
-    $('deckNext').disabled = deck.idx >= items.length - 1;
+  function updateDeckNavigation(status) {
+    var total = deck.items.length;
+    var pages = Math.ceil(total / deck.pageSize);
+    var start = deck.page * deck.pageSize;
+    var count = status || (total ? (start + 1) + '–' + Math.min(start + deck.pageSize, total) + ' из ' + total +
+      ' · стр. ' + (deck.page + 1) + '/' + pages : $('deckCount').textContent);
+    $('deckCount').textContent = count;
+    $('deckCountBottom').textContent = count;
+    ['deckPrev', 'deckPrevBottom'].forEach(function (id) {
+      $(id).disabled = deck.loading || !total || deck.page <= 0;
+    });
+    ['deckNext', 'deckNextBottom'].forEach(function (id) {
+      $(id).disabled = deck.loading || !total || deck.page >= pages - 1;
+    });
+    $('deckNavBottom').hidden = !total || deck.loading;
+    $('deckBatchBar').style.display = total && !deck.loading ? 'flex' : 'none';
+    $('deckPageSize').disabled = deck.loading;
+    $('qGo').disabled = deck.loading;
+  }
 
+  function vacancyCard(v, index) {
     var tc = trustClass(v.trust_score || 50);
     var flags = '';
     if (v.trust_flags && v.trust_flags.length) {
@@ -1558,8 +1581,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
     if (v.contact) meta.push('<span class="vac-meta">' + esc(v.contact) + '</span>');
     if (v.city) meta.push('<span class="vac-meta">' + esc(v.city) + '</span>');
 
-    host.innerHTML =
-      '<div class="vac" id="vacCard">' +
+    return '<div class="vac" data-vac-index="' + index + '">' +
         '<div class="vac-top">' +
           '<span class="vac-plat">' + esc(v.platform) + '</span>' +
           '<span class="vac-trust ' + tc + '"><i></i>' + (v.trust_score || 0) + '% доверия</span>' +
@@ -1580,28 +1602,45 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
         '</div>' +
       '</div>';
 
-    var descEl = host.querySelector('.vac-desc');
-    if (descEl && descEl.scrollHeight > descEl.clientHeight + 4) descEl.classList.add('has-fade');
+  }
 
-    Array.prototype.forEach.call(host.querySelectorAll('[data-vac]'), function (b) {
-      b.addEventListener('click', function () { vacAction(b.getAttribute('data-vac'), v); });
+  function renderDeck() {
+    updateDeckNavigation();
+    if (!deck.items.length) return;
+    var start = deck.page * deck.pageSize;
+    $('deck').innerHTML = deck.items.slice(start, start + deck.pageSize).map(function (v, index) {
+      return vacancyCard(v, start + index);
+    }).join('');
+    Array.prototype.forEach.call($('deck').querySelectorAll('.vac-desc'), function (desc) {
+      if (desc.scrollHeight > desc.clientHeight + 4) desc.classList.add('has-fade');
     });
   }
 
+  function changeDeckPage(step) {
+    if (deck.loading || !deck.items.length) return;
+    var page = Math.max(0, Math.min(Math.ceil(deck.items.length / deck.pageSize) - 1, deck.page + step));
+    deck = Object.assign({}, deck, { page: page });
+    renderDeck();
+    $('scr-deck').scrollTop = 0;
+  }
+
   function runSearch() {
+    if (deck.loading) return;
     var q = $('qInput').value.trim();
+    deck = Object.assign({}, deck, { items: [], page: 0, loading: true });
+    updateDeckNavigation('ищем вакансии…');
     $('deck').innerHTML = '<div class="card loading"><span class="spinner"></span>Джонатан облетает площадки и проверяет компании…</div>';
     api('/api/search', { user_id: S.user_id, mode: mode, query: q, source: source })
       .then(function (j) {
         if (!j.ok) {
+          updateDeckNavigation('поиск недоступен');
           $('deck').innerHTML = '<div class="card" style="padding:18px">' +
             '<b class="h3">Лимит полёта</b><p class="muted" style="margin:8px 0 12px">' +
             esc(j.error || 'Дневной лимит исчерпан') + '</p>' +
             '<button class="btn-primary" style="height:42px;width:100%" onclick="document.querySelector(\'[data-go=plans]\').click()">Открыть тарифы</button></div>';
           return;
         }
-        deck.items = j.items || [];
-        deck.idx = 0;
+        deck = Object.assign({}, deck, { items: j.items || [], page: 0 });
         counters.checked += deck.items.length;
         counters.trusted = deck.items.filter(function (x) { return (x.trust_score || 0) >= 80; }).length;
         $('agentNum').textContent = counters.checked;
@@ -1609,7 +1648,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
         $('agentBar').style.width = Math.min(96, 20 + counters.checked * 4) + '%';
         if (!deck.items.length) {
           $('deck').innerHTML = '<div class="empty"><b>Пока пусто</b><span>Джонатан не нашёл вакансий по этому запросу. Попробуйте шире — например, «менеджер» вместо «старший менеджер по продажам B2B».</span></div>';
-          $('deckCount').textContent = 'ничего не найдено';
+          updateDeckNavigation('ничего не найдено');
           return;
         }
         renderDeck();
@@ -1618,6 +1657,10 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
       })
       .catch(function (e) {
         $('deck').innerHTML = '<div class="empty"><b>Не получилось</b><span>' + esc(e.message) + '</span></div>';
+        updateDeckNavigation('ошибка поиска');
+      }).finally(function () {
+        deck = Object.assign({}, deck, { loading: false });
+        updateDeckNavigation();
       });
   }
 
@@ -1625,8 +1668,27 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
   $('qInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') runSearch(); });
   $('heroStart').addEventListener('click', function () { setTab('deck'); if (!deck.items.length) runSearch(); });
   $('heroCheck').addEventListener('click', function () { setTab('shield'); });
-  $('deckPrev').addEventListener('click', function () { if (deck.idx > 0) { deck.idx--; renderDeck(); } });
-  $('deckNext').addEventListener('click', function () { if (deck.idx < deck.items.length - 1) { deck.idx++; renderDeck(); } });
+  ['deckPrev', 'deckPrevBottom'].forEach(function (id) {
+    $(id).addEventListener('click', function () { changeDeckPage(-1); });
+  });
+  ['deckNext', 'deckNextBottom'].forEach(function (id) {
+    $(id).addEventListener('click', function () { changeDeckPage(1); });
+  });
+  $('deckPageSize').value = String(deck.pageSize);
+  $('deckPageSize').addEventListener('change', function () {
+    var size = Number(this.value);
+    if (deck.loading || deckPageSizes.indexOf(size) < 0) return;
+    deck = Object.assign({}, deck, { pageSize: size, page: 0 });
+    localStorage.setItem('gull-page-size', String(size));
+    renderDeck();
+  });
+  $('deck').addEventListener('click', function (event) {
+    var button = event.target.closest('[data-vac]');
+    var card = button && button.closest('[data-vac-index]');
+    if (!card || deck.loading) return;
+    var vacancy = deck.items[Number(card.getAttribute('data-vac-index'))];
+    if (vacancy) vacAction(button.getAttribute('data-vac'), vacancy);
+  });
 
   function vacAction(kind, v) {
     if (kind === 'open') { window.open(v.url, '_blank'); return; }

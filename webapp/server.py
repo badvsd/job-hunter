@@ -101,6 +101,7 @@ personal_db = PersonalDB()
 saas_db = SaaSDB()
 
 MIN_RESUME_LENGTH = 25
+SINGLE_SOURCE_SEARCH_LIMIT = 100
 
 
 def _require_resume(text: str) -> str:
@@ -454,11 +455,11 @@ async def api_search(req: SearchReq, request: Request) -> Dict[str, Any]:
         saas_db.update_field(req.user_id, "search_query", q)
 
     if req.source == "hh":
-        items = await search_hh(q, city=city, min_salary=sal, limit=12)
+        items = await search_hh(q, city=city, min_salary=sal, limit=SINGLE_SOURCE_SEARCH_LIMIT)
     elif req.source == "tg":
-        items = await search_telegram_channels(q, channels=channels, limit=12)
+        items = await search_telegram_channels(q, channels=channels, limit=SINGLE_SOURCE_SEARCH_LIMIT)
     elif req.source == "tv":
-        items = await search_trudvsem(f"{q} {city}".strip(), limit=12)
+        items = await search_trudvsem(f"{q} {city}".strip(), limit=SINGLE_SOURCE_SEARCH_LIMIT)
     elif req.source == "hubs":
         items = generate_crossplatform_search_hubs(q, city=city)
     else:

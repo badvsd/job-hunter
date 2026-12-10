@@ -1,8 +1,8 @@
 {
   "project": "Джонатан Ливингстон",
-  "updated_at": "2026-11-28",
+  "updated_at": "2026-12-06",
   "repository": "https://github.com/badvsd/job-hunter",
-  "branch": "feat/career-assistant-expansion",
+  "branch": "fix/vacancy-pages-100",
   "status": "local_implementation_verified_not_deployed",
   "requirements": [
     "Россия / вне России: страны, языки, опыт, найм, фриланс и русскоязычные диаспоры",
@@ -13,7 +13,8 @@
     "Платные международные услуги и сопровождение регистрации: без обещания готовой интеграции",
     "Личные поисковые помощники по странам и мессенджерам, с явными границами доступа",
     "Проверить модели, расширения ПК, GitHub, Railway, поиск и приложение; сохранить доказательства",
-    "Дать сравнение 20 вариантов хостинга с ограничениями для Docker, SQLite и Chromium"
+    "Дать сравнение 20 вариантов хостинга с ограничениями для Docker, SQLite и Chromium",
+    "Убрать остаточную подсказку Python в профессии; просмотр 1/20/50/100 вакансий на страницу"
   ],
   "verified": [
     "Локальный git remote: badvsd/job-hunter",
@@ -27,7 +28,9 @@
     "SQLite context fix verified: connections commit and close; repeated API tests no longer leak locked temporary DBs",
     "Local HTTP smoke: /, /openapi.json, /api/health, /api/career/catalog, /api/hosting/top all 200; career plan returned 15 sources",
     "Local Playwright UI smoke: resume, vacancy, career plan, interview, improve and translate controls rendered",
-    "Direct Windows server start fixed: startup logs no longer require UTF-8 console; Docker daemon still unavailable"
+    "Direct Windows server start fixed: startup logs no longer require UTF-8 console; Docker daemon still unavailable",
+    "2026-12-06: placeholder профессии нейтрален; новый профиль и старый демо-default пусты, пользовательская профессия сохраняется. UI: 1/20/50/100 карточек, default20, сохранение размера, навигация сверху/снизу без повторного поиска. hh/tg/tv limit100.",
+    "2026-12-06: unittest test_api+test_career+test_vacancy_pages — 27/27, три прогона; compileall, FastAPI import и git diff --check OK. test_smoke.py: 7 разделов OK с временными БД и отключёнными ИИ-провайдерами; 162 карточки/ссылки. HTTP403 HH API -> HTML fallback. Reports: reports/vacancy-pages-2026-12-06.md. Без commit/push/deploy."
   ],
   "corrections": [
     "Карточки subredditstats не подтверждают текущие правила, активность и существование Reddit-сообществ",

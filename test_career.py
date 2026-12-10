@@ -3,6 +3,7 @@ import asyncio
 import os
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -19,9 +20,15 @@ class CareerTests(unittest.TestCase):
     def test_new_profile_does_not_inherit_python_from_old_schema(self):
         import sqlite3
         db = Path(_TEMP.name) / "legacy.db"
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn:
             conn.execute("CREATE TABLE profile (user_id INTEGER PRIMARY KEY, resume_text TEXT DEFAULT '', search_query TEXT DEFAULT 'Python разработчик', city TEXT DEFAULT 'Москва', min_salary INTEGER DEFAULT 0, tone TEXT DEFAULT 'natural', tg_channels TEXT DEFAULT '', autopilot INTEGER DEFAULT 0)")
-        self.assertEqual(PersonalDB(db).get_profile(4356)["search_query"], "")
+            conn.execute("INSERT INTO profile (user_id) VALUES (4354)")
+            conn.execute("INSERT INTO profile (user_id, search_query) VALUES (4355, 'Бухгалтер')")
+            conn.commit()
+        profiles = PersonalDB(db)
+        self.assertEqual(profiles.get_profile(4354)["search_query"], "")
+        self.assertEqual(profiles.get_profile(4355)["search_query"], "Бухгалтер")
+        self.assertEqual(profiles.get_profile(4356)["search_query"], "")
 
     def test_languages_are_explicit_and_negation_is_preserved(self):
         langs = extract_languages("Учитель. Русский — родной. Английский B2. Немецкий не знаю.")

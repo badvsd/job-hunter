@@ -12,6 +12,7 @@ os.environ["MINIAPP_DEV_FALLBACK"] = "1"
 
 import httpx
 from webapp.server import app
+from shared_engine import Vacancy
 from shared_engine.miniapp import make_session, verify_session
 
 
@@ -27,6 +28,44 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["personal"]["resume_text"], "")
         self.assertEqual(state["personal"]["search_query"], "")
         self.assertEqual((await self.client.post("/api/search", json={"user_id":930001})).status_code, 400)
+
+    async def test_single_source_search_can_return_one_hundred_vacancies(self):
+        for source, function in (("hh", "search_hh"), ("tg", "search_telegram_channels"), ("tv", "search_trudvsem")):
+            with self.subTest(source=source):
+                async def results(*args, **kwargs):
+                    return [Vacancy(id=str(i), platform=source, title=f"Бухгалтер {i}",
+                                    company="Тест", salary="", description="Тест", url=f"https://example.test/{i}")
+                            for i in range(kwargs["limit"])]
+
+                with patch(f"webapp.server.{function}", new_callable=AsyncMock, side_effect=results) as search:
+                    response = await self.client.post("/api/search", json={"user_id":930010,"query":"Бухгалтер","source":source})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], 100)
+                self.assertEqual(len(response.json()["items"]), 100)
+                self.assertEqual(search.call_args.kwargs["limit"], 100)
+
+    async def test_multi_source_search_keeps_results_for_multiple_pages(self):
+        items = [Vacancy(id=str(i), platform="Тест", title=f"Учитель {i}",
+                         company="Тест", salary="", description="Тест", url=f"https://example.test/{i}")
+                 for i in range(205)]
+        with patch("webapp.server.search_all_platforms", new_callable=AsyncMock, return_value=items):
+            response = await self.client.post("/api/search", json={"user_id":930011,"query":"Учитель"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 205)
+        self.assertEqual(len(response.json()["items"]), 205)
+
+    async def test_search_still_requires_auth_and_checks_quota(self):
+        with patch.dict(os.environ, {"MINIAPP_DEV_FALLBACK":"0","PERSONAL_BOT_TOKEN":"123456:TEST_ONLY"}):
+            with patch("webapp.server.search_hh", new_callable=AsyncMock) as search:
+                response = await self.client.post("/api/search", json={"query":"Учитель","source":"hh"})
+                self.assertEqual(response.status_code, 401)
+                search.assert_not_called()
+        with patch("webapp.server.saas_db.check_and_consume_quota", return_value=(False, "Лимит")) as quota:
+            with patch("webapp.server.search_hh", new_callable=AsyncMock) as search:
+                response = await self.client.post("/api/search", json={"user_id":930012,"mode":"saas","query":"Учитель","source":"hh"})
+                self.assertTrue(response.json()["quota_exceeded"])
+                quota.assert_called_once_with(930012, "search")
+                search.assert_not_called()
 
     async def test_country_routing_and_saved_preferences(self):
         response = await self.client.post("/api/career/plan", json={"user_id":930002,"resume_text":"Учитель. Английский B2.","region":"abroad","countries":["gb"],"role":"teacher"})
