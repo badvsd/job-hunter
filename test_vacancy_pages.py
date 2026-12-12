@@ -191,6 +191,30 @@ class VacancyPagesTests(unittest.TestCase):
         expect(self.page.locator("#deckPrev")).to_be_enabled()
         self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
 
+    def test_hung_search_releases_controls_after_timeout(self):
+        self.page.clock.install()
+        self.hold_search = True
+        self.page.locator("#qInput").fill("Бухгалтер")
+        self.page.evaluate("document.querySelector('#qGo').click()")
+        expect(self.page.locator("#qGo")).to_be_disabled()
+        expect(self.page.get_by_label("Вакансий на странице")).to_be_disabled()
+        self.assertEqual(len(self.searches), 1)
+        self.page.clock.fast_forward(60001)
+        self.page.clock.resume()
+        expect(self.page.locator("#qGo")).to_be_enabled()
+        expect(self.page.get_by_label("Вакансий на странице")).to_be_enabled()
+        expect(self.page.locator("#deck")).to_contain_text("слишком много времени")
+        expect(self.page.locator("#deck .vac")).to_have_count(0)
+        expect(self.page.locator("#deckNavBottom")).to_be_hidden()
+        expect(self.page.locator("#deckBatchBar")).to_be_hidden()
+        expect(self.page.locator("#deckNext")).to_be_disabled()
+        self.hold_search = False
+        self.search()
+        self.assert_page(1, 20, 20)
+        self.assertEqual(len(self.searches), 2)
+        if self.pending_search:
+            self.pending_search.abort()
+
 
 if __name__ == "__main__":
     unittest.main()

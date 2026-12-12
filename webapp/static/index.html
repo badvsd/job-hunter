@@ -1175,6 +1175,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
 
   var S = { mode: 'personal', user_id: 10001, personal: {}, saas: {}, plans: {} };
   var deckPageSizes = [1, 20, 50, 100];
+  var SEARCH_TIMEOUT_MS = 60000;
   var savedPageSize = Number(localStorage.getItem('gull-page-size'));
   var deck = { items: [], page: 0, pageSize: deckPageSizes.indexOf(savedPageSize) >= 0 ? savedPageSize : 20, loading: false };
   var counters = { checked: 0, letters: 0, trusted: 0 };
@@ -1238,7 +1239,7 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
       done();
     } catch (e) { fail(); }
   }
-  function api(path, body) {
+  function api(path, body, signal) {
     var headers = { 'Content-Type': 'application/json' };
     if (S.session) {
       headers['X-Session'] = S.session;
@@ -1247,7 +1248,8 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
     return fetch(path, {
       method: body ? 'POST' : 'GET',
       headers: headers,
-      body: body ? JSON.stringify(body) : undefined
+      body: body ? JSON.stringify(body) : undefined,
+      signal: signal || undefined
     }).then(function (r) {
       return r.json().then(function (j) {
         if (!r.ok) { var e = new Error(j.detail || j.error || 'Ошибка'); e.data = j; throw e; }
@@ -1627,10 +1629,12 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
   function runSearch() {
     if (deck.loading) return;
     var q = $('qInput').value.trim();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, SEARCH_TIMEOUT_MS) : null;
     deck = Object.assign({}, deck, { items: [], page: 0, loading: true });
     updateDeckNavigation('ищем вакансии…');
     $('deck').innerHTML = '<div class="card loading"><span class="spinner"></span>Джонатан облетает площадки и проверяет компании…</div>';
-    api('/api/search', { user_id: S.user_id, mode: mode, query: q, source: source })
+    api('/api/search', { user_id: S.user_id, mode: mode, query: q, source: source }, controller ? controller.signal : null)
       .then(function (j) {
         if (!j.ok) {
           updateDeckNavigation('поиск недоступен');
@@ -1656,9 +1660,13 @@ input:-webkit-autofill{-webkit-text-fill-color:var(--ink);box-shadow:0 0 0 1000p
         toast('Найдено ' + deck.items.length + ' вакансий', 'ok');
       })
       .catch(function (e) {
-        $('deck').innerHTML = '<div class="empty"><b>Не получилось</b><span>' + esc(e.message) + '</span></div>';
+        var message = (controller && controller.signal.aborted)
+          ? 'Поиск занял слишком много времени — попробуйте ещё раз'
+          : (e.message || String(e));
+        $('deck').innerHTML = '<div class="empty"><b>Не получилось</b><span>' + esc(message) + '</span></div>';
         updateDeckNavigation('ошибка поиска');
       }).finally(function () {
+        if (timer) clearTimeout(timer);
         deck = Object.assign({}, deck, { loading: false });
         updateDeckNavigation();
       });
